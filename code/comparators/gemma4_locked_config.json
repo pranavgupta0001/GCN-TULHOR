@@ -1,0 +1,15 @@
+{
+  "selected_probe": "cos1e3",
+  "selection_criterion": "highest_nyc108_seed42_val_macro_f1_41.31pct_zero_test_access",
+  "provenance_note": "Restored exact probe_gemma4_cos1e3 10-epoch cosine schedule (max_epochs=10, patience=10) per #33/#34 after max_epochs=14,patience=3 stretched warmup and prematurely aborted at epoch 4 with train_loss~4.64.",
+  "lr": 0.001,
+  "lora_scale_q": 4.0,
+  "lora_scale_k": 0.25,
+  "max_epochs": 10,
+  "patience": 10,
+  "cosine_schedule": true,
+  "use_native_unit_rms": true,
+  "all_full_attn_lora": true,
+  "out_norm": true,
+  "prepend_bos": false
+}

@@ -1,0 +1,50 @@
+cohort,protocol,model,seeds,users,test_trajectories,macro_f1_pct_mean,macro_f1_pct_sd,acc1_pct_mean,acc5_pct_mean
+nyc108_later,Chronological Later-Day,"GCN-TULHOR (Visits v, Ours)",5,108,1334,84.79,0.57,86.69,95.20
+nyc108_later,Chronological Later-Day,AttnTUL-H3 (300 steps),5,108,1334,75.77,0.65,78.61,89.40
+nyc108_later,Chronological Later-Day,TULMGAT-H3,5,108,1334,82.97,0.33,85.04,94.53
+nyc108_later,Chronological Later-Day,"GCN-TULHOR (Full v+a, Ours)",5,108,1334,86.73,0.64,88.46,96.43
+nyc108_later,Chronological Later-Day,Sparse Dual-Channel (v+a),1,108,1334,86.93,,88.61,95.95
+nyc108_later,Chronological Later-Day,"GCN-TULHOR (Multi-Scale Res 8+9 + a, Ours)",5,108,1334,88.23,0.66,89.48,96.36
+nyc126_later,Chronological Later-Day,"GCN-TULHOR (Full v+a, Ours)",5,126,648,74.89,0.52,76.79,89.01
+nyc126_later,Chronological Later-Day,Sparse Dual-Channel (v+a),1,126,648,73.67,,75.62,88.27
+nyc126_later,Chronological Later-Day,"GCN-TULHOR (Multi-Scale Res 8+9 + a, Ours)",5,126,648,78.43,0.82,79.75,89.97
+nyc126_later,Chronological Later-Day,TULMGAT-H3,5,126,648,68.38,0.37,70.34,83.61
+tky108_later,Chronological Later-Day,"GCN-TULHOR (Visits v, Ours)",5,108,1839,83.84,0.31,85.75,94.48
+tky108_later,Chronological Later-Day,AttnTUL-H3 (300 steps),5,108,1839,67.41,0.96,70.43,85.39
+tky108_later,Chronological Later-Day,"GCN-TULHOR (Full v+a, Ours)",5,108,1839,84.25,0.44,86.01,94.32
+tky108_later,Chronological Later-Day,Sparse Dual-Channel (v+a),1,108,1839,82.53,,84.50,93.58
+tky108_later,Chronological Later-Day,TULMGAT-H3,5,108,1839,78.33,0.47,80.54,91.66
+tky335_later,Chronological Later-Day,"GCN-TULHOR (Full v+a, Ours)",5,335,2230,58.89,0.34,61.94,79.08
+tky335_later,Chronological Later-Day,Sparse Dual-Channel (v+a),1,335,2230,57.08,,60.18,76.32
+tky335_later,Chronological Later-Day,TULMGAT-H3,5,335,2230,50.08,0.46,52.35,72.02
+tky108_public_r7_later,Chronological Later-Day,"GCN-TULHOR (Full v+a, Ours)",5,108,1733,78.25,0.21,81.28,93.57
+tky108_public_r7_later,Chronological Later-Day,Sparse Dual-Channel (v+a),1,108,1733,76.19,,79.23,91.52
+gowalla_houston_bridge,Chronological Later-Day,"GCN-TULHOR (Full v+a, Ours)",5,107,492,31.70,0.52,42.40,69.02
+gowalla_houston_bridge,Chronological Later-Day,Sparse Dual-Channel (v+a),1,107,492,30.63,,41.67,67.28
+gowalla_houston_bridge,Chronological Later-Day,TULMGAT-H3,5,107,492,26.70,1.15,38.17,62.48
+geolife_gps,Chronological Later-Day,"GCN-TULHOR (Full, Ours)",5,42,414,46.72,1.47,55.17,84.15
+geolife_gps,Chronological Later-Day,"TF-IDF (1,2)",1,42,414,46.08,,54.83,82.85
+geolife_gps,Chronological Later-Day,TULMGAT-H3,5,42,414,31.22,1.37,50.77,78.21
+rome_taxi,5-Split Device GPS,"GCN-TULHOR (Full, Ours)",5,308,1165,52.61,1.18,55.47,75.88
+rome_taxi,5-Split Device GPS,"TF-IDF (1,2)",5,308,1165,45.41,1.81,49.65,68.41
+rome_taxi,5-Split Device GPS,MainTUL,3,308,1165,15.77,0.37,18.37,29.76
+rome_taxi,5-Split Device GPS,TULMGAT-H3,5,308,1165,13.66,1.01,16.39,34.20
+miles_foursquare_NYC,Causal 800-User Streaming,"Online GCN-TULHOR (Full, Ours)",5,800,61218,55.40,0.06,57.04,69.94
+miles_foursquare_NYC,Causal 800-User Streaming,Online Sparse TF-IDF,5,800,61218,51.22,0.00,52.73,66.72
+miles_foursquare_NYC,Causal 800-User Streaming,MiLES (Multi-Scale Hex + T3S),5,800,61218,12.35,0.27,16.04,24.05
+miles_foursquare_TKY,Causal 800-User Streaming,"Online GCN-TULHOR (Full, Ours)",5,800,78220,59.71,0.08,61.46,75.31
+miles_foursquare_TKY,Causal 800-User Streaming,Online Sparse TF-IDF,5,800,78220,55.84,0.00,57.22,72.15
+miles_foursquare_TKY,Causal 800-User Streaming,MiLES (Multi-Scale Hex + T3S),5,800,78220,20.06,0.29,23.59,35.27
+nyc108_rich,Context-Enriched Later-Day,"GCN-TULHOR (Rich v, Ours)",5,108,1334,91.64,0.37,92.70,96.96
+nyc108_rich,Context-Enriched Later-Day,TULHOR ST-NOVA,5,108,1334,87.02,0.56,88.43,94.57
+nyc108_rich,Context-Enriched Later-Day,MainTUL,5,108,1334,75.48,1.70,75.44,84.53
+tky108_rich,Context-Enriched Later-Day,"GCN-TULHOR (Rich v, Ours)",5,108,1839,88.99,0.17,90.48,96.04
+tky108_rich,Context-Enriched Later-Day,TULHOR ST-NOVA,5,108,1839,83.60,1.03,85.21,93.18
+tky108_rich,Context-Enriched Later-Day,MainTUL,5,108,1839,76.63,1.23,77.94,87.63
+nyc108_global_cutoff,Global Calendar Cutoff,"GCN-TULHOR (Full v+a, Ours)",5,73,1313,75.66,0.62,84.80,93.19
+nyc108_global_cutoff,Global Calendar Cutoff,TULMGAT-H3,5,73,1313,69.67,1.74,78.34,89.72
+nyc108_global_cutoff,Global Calendar Cutoff,AttnTUL-H3 (300 steps),5,73,1313,62.20,0.94,72.84,85.26
+tky108_global_cutoff,Global Calendar Cutoff,"GCN-TULHOR (Full v+a, Ours)",5,98,1843,81.78,0.57,86.38,94.92
+tky108_global_cutoff,Global Calendar Cutoff,Sparse Dual-Channel (v+a),1,98,1843,80.69,,85.46,94.09
+tky108_global_cutoff,Global Calendar Cutoff,TULMGAT-H3,5,98,1843,76.12,0.32,80.85,93.29
+tky108_global_cutoff,Global Calendar Cutoff,AttnTUL-H3 (300 steps),5,98,1843,63.95,0.72,70.05,86.80

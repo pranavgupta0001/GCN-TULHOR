@@ -1,0 +1,15 @@
+defense,cohort,param,gcn_f1_2dp,id_f1_2dp,sparse_f1_2dp,delta_vs_sparse_pp,delta_vs_identity_pp
+laplace_noise,nyc108_raw,0m,85.4,85.32,85.59,-0.19,0.08
+laplace_noise,nyc108_raw,50m,83.57,83.13,83.43,0.14,0.44
+laplace_noise,nyc108_raw,100m,81.06,79.84,79.82,1.24,1.22
+laplace_noise,nyc108_raw,250m,69.62,66.33,65.44,4.18,3.29
+laplace_noise,nyc108_raw,500m,51.41,46.54,46.73,4.68,4.87
+laplace_noise,nyc108_raw,1000m,33.66,25.3,26.42,7.24,8.36
+coarsening,nyc108,res9,87.64,87.32,88.21,-0.57,0.32
+coarsening,tky108,res9,85.47,85.74,85.15,0.32,-0.27
+coarsening,nyc108,res8,85.07,85.85,85.12,-0.05,-0.78
+coarsening,tky108,res8,84.51,84.17,83.04,1.47,0.34
+coarsening,nyc108,res7,75.61,75.45,73.78,1.83,0.16
+coarsening,tky108,res7,78.81,78.78,75.79,3.02,0.03
+coarsening,nyc108,res6,57.6,57.91,54.3,3.3,-0.31
+coarsening,tky108,res6,57.3,56.81,54.3,3.0,0.49

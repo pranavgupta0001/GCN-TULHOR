@@ -1,0 +1,26 @@
+# Byte-compiled / cache files
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local data, checkpoints, and run outputs
+data/
+checkpoints/
+logs/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npz
+*.log
+results/fits/
+results/internal_studies/
+
+# OS / Editor files
+.DS_Store
+.vscode/
+.idea/
+*.swp
