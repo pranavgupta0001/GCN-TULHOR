@@ -532,8 +532,8 @@ def main() -> int:
     missing_artifacts = [a for a in required_artifacts if not (SUB_DIR / a).is_file()]
     artifact_hashes = {a: sha256_file(SUB_DIR / a) for a in required_artifacts if (SUB_DIR / a).is_file()}
 
-    # Step 5: Assemble tsas-submission-package.zip + SHA256SUMS.txt + release_verification.json
-    bundle_zip = SUB_DIR / "tsas-submission-package.zip"
+    # Step 5: Assemble -submission-package.zip + SHA256SUMS.txt + release_verification.json
+    bundle_zip = SUB_DIR / "-submission-package.zip"
     if not missing_artifacts:
         # Write inner checksums for the 5 submission artifacts
         inner_sums = stage_parent / "inner_SHA256SUMS.txt"
@@ -547,7 +547,7 @@ def main() -> int:
         )
         bundle_sha = sha256_file(bundle_zip)
         sums_lines = [f"{artifact_hashes[a]}  {a}\n" for a in required_artifacts]
-        sums_lines.append(f"{bundle_sha}  tsas-submission-package.zip\n")
+        sums_lines.append(f"{bundle_sha}  -submission-package.zip\n")
         (SUB_DIR / "SHA256SUMS.txt").write_text("".join(sums_lines), encoding="utf-8")
     else:
         bundle_sha = None

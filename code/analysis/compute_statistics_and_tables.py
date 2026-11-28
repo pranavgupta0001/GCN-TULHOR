@@ -1901,8 +1901,8 @@ def render_model_tables(agg: Dict[str, object]) -> List[str]:
         written.append("tab_miles_streaming.tex")
 
     # 6b. Open-Set Identification & Roster/Systems Scaling (`tab_open_set_and_scaling.tex`)
-    os_csv = ANALYSIS_OUT_DIR / "tsas_open_set.csv"
-    sc_csv = ANALYSIS_OUT_DIR / "tsas_roster_scaling.csv"
+    os_csv = ANALYSIS_OUT_DIR / " _open_set.csv"
+    sc_csv = ANALYSIS_OUT_DIR / " _roster_scaling.csv"
     if os_csv.is_file() and sc_csv.is_file():
         os_data = read_delimited(os_csv)
         sc_data = read_delimited(sc_csv)
@@ -2009,7 +2009,7 @@ def render_model_tables(agg: Dict[str, object]) -> List[str]:
             written.append("tab_open_set_and_scaling.tex")
 
     # 6c. Quantitative Mobility Privacy Audit (`tab_privacy_audit.tex` — Focused on Spatial Perturbation & Coarsening)
-    pv_csv = ANALYSIS_OUT_DIR / "tsas_privacy_audit.csv"
+    pv_csv = ANALYSIS_OUT_DIR / " _privacy_audit.csv"
     if pv_csv.is_file():
         pv_data = read_delimited(pv_csv)
         pv_map = {(r["defense"], r["cohort"], r["param"], r["model"]): r for r in pv_data}

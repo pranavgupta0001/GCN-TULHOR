@@ -82,10 +82,10 @@ def check_readonly_siblings() -> dict[str, Any]:
         "dev_probes",
         "internal_studies",
     }
-    frozen_archives = {"tsas_route_precision_2026", "tsas_route_backbones_2026"}
+    frozen_archives = {"_route_precision_2026", "_route_backbones_2026"}
 
     def _is_external_session_dir(dname: str) -> bool:
-        return (dname.startswith("tsas") and dname not in frozen_archives) or dname == "tsas2026"
+        return (dname.startswith("") and dname not in frozen_archives) or dname == "2026"
 
     max_depth = 3
     siblings = [

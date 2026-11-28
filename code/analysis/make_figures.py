@@ -87,7 +87,7 @@ GRID = "#e5e4e0"
 SURFACE = "#ffffff"
 
 
-def setup_tsas_style() -> None:
+def setup__style() -> None:
     plt.rcParams.update({
         "figure.dpi": 150,
         "savefig.dpi": 300,
@@ -137,7 +137,7 @@ def _pdf_to_png_via_pdftoppm(pdf_path: Path, png_path: Path, dpi: int = 220) -> 
         cmd = ["pdftoppm", "-png", "-r", str(dpi), "-singlefile", str(pdf_path), prefix]
     else:
         default_sif = "/" + "sw/external/containers_other/singularity-latex_latest.sif"
-        sif = os.environ.get("TSAS_LATEX_SIF", default_sif)
+        sif = os.environ.get("_LATEX_SIF", default_sif)
         bind_root = "/" + ROOT.parts[1]
         cmd = [
             "apptainer", "exec", "--bind", bind_root,
@@ -191,7 +191,7 @@ def _hex_center_m(cell: str, lat0: float, lon0: float) -> np.ndarray:
 
 def build_figure1_h3_mobility_graph() -> None:
     """Renders 3-panel Figure 1: (a) Check-ins vs OSRM Route, (b) Exact H3 1-/2-ring Geometry, (c) W_cache Folding."""
-    setup_tsas_style()
+    setup__style()
     c_origin = h3.latlng_to_cell(40.7549, -73.9840, 8)
     lat0, lon0 = h3.cell_to_latlng(c_origin)
     disk3 = sorted(h3.grid_disk(c_origin, 3))
@@ -386,7 +386,7 @@ def build_figure1_h3_mobility_graph() -> None:
 
 def build_figure2_architecture() -> None:
     """Renders crisp vector schematic of Multi-Relational Grounded GCN-TULHOR aligned with Sec. 3.4 & Props. 3.4-3.5."""
-    setup_tsas_style()
+    setup__style()
     fig, ax = plt.subplots(figsize=(7.10, 4.35))
     fig.subplots_adjust(left=0.005, right=0.995, top=0.99, bottom=0.01)
     ax.set_xlim(0, 100)
@@ -552,7 +552,7 @@ def build_figure3_benchmarks_and_ablations() -> bool:
         print("  [SKIP Fig 3 PDF] Awaiting unified_by_condition.csv")
         return False
 
-    setup_tsas_style()
+    setup__style()
     cohorts = [
         ("nyc108_later", "NYC-108"),
         ("nyc126_later", "NYC-126\n(Disjoint)"),
@@ -778,18 +778,18 @@ def build_figure4_spatial_diagnostics() -> bool:
     """Renders 2x2 Figure 4: (a) k=1 & Streaming Cold-Start Gains, (b) 1-Ring Shift Law, (c) GPS Length Quartiles, (d) Retention Strata."""
     diag = _compute_retention_and_unseen_diagnostics()
     lq_rows = _compute_length_quartile_diagnostics()
-    sc_csv = ANALYSIS_OUT_DIR / "tsas_enrollment_scarcity.csv"
-    pt_csv = ANALYSIS_OUT_DIR / "tsas_spatial_perturbation.csv"
+    sc_csv = ANALYSIS_OUT_DIR / "_enrollment_scarcity.csv"
+    pt_csv = ANALYSIS_OUT_DIR / "_spatial_perturbation.csv"
     boot_csv = ANALYSIS_OUT_DIR / "unified_paired_bootstrap.csv"
     if not sc_csv.is_file() or not pt_csv.is_file():
-        print("  [SKIP Fig 4 PDF] Awaiting tsas_enrollment_scarcity.csv and tsas_spatial_perturbation.csv")
+        print("  [SKIP Fig 4 PDF] Awaiting _enrollment_scarcity.csv and _spatial_perturbation.csv")
         return False
 
     sc_rows = read_delimited(sc_csv)
     pt_rows = read_delimited(pt_csv)
     boot_rows = read_delimited(boot_csv) if boot_csv.is_file() else []
 
-    setup_tsas_style()
+    setup__style()
     fig, ((ax_a, ax_b), (ax_c, ax_d)) = plt.subplots(2, 2, figsize=(7.15, 4.75))
     fig.subplots_adjust(left=0.18, right=0.988, top=0.93, bottom=0.14, wspace=0.30, hspace=0.50)
 
@@ -924,10 +924,10 @@ def build_figure4_spatial_diagnostics() -> bool:
 
 def build_figure5_privacy_and_scaling() -> bool:
     """Renders 3-panel Figure 5: (a) Laplace Coordinate Noise, (b) Coarsening & Pseudonym Rotation, (c) Roster Scaling."""
-    pv_csv = ANALYSIS_OUT_DIR / "tsas_privacy_audit.csv"
-    sc_csv = ANALYSIS_OUT_DIR / "tsas_roster_scaling.csv"
+    pv_csv = ANALYSIS_OUT_DIR / "_privacy_audit.csv"
+    sc_csv = ANALYSIS_OUT_DIR / "_roster_scaling.csv"
     if not pv_csv.is_file() or not sc_csv.is_file():
-        print("  [SKIP Fig 5 PDF] Awaiting tsas_privacy_audit.csv and tsas_roster_scaling.csv")
+        print("  [SKIP Fig 5 PDF] Awaiting _privacy_audit.csv and _roster_scaling.csv")
         return False
 
     pv_rows = read_delimited(pv_csv)
@@ -935,7 +935,7 @@ def build_figure5_privacy_and_scaling() -> bool:
     pv_map = {(r["defense"], r["cohort"], r["param"], r["model"]): r for r in pv_rows}
     sc_map = {(r["cohort"], r["model"]): r for r in sc_rows}
 
-    setup_tsas_style()
+    setup__style()
     fig, (ax_a, ax_b, ax_c) = plt.subplots(1, 3, figsize=(7.15, 2.95), gridspec_kw={"width_ratios": [1.02, 1.02, 1.15]})
     fig.subplots_adjust(left=0.062, right=0.945, top=0.85, bottom=0.26, wspace=0.38)
 

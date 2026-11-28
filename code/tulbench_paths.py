@@ -1,7 +1,7 @@
 """Standalone, environment-configurable dataset path resolver for TULBench & GCN-TULHOR.
 
-Supports explicit environment overrides (`TSAS_DATA_ROOT`, `TSAS_ARCHIVE_ROOT`,
-`TSAS_STBERT_ROOT`, `TSAS_HO_ROOT`, `TSAS_MILES_ROOT`, `TSAS_DEV_DATA_ROOT`) and
+Supports explicit environment overrides (`_DATA_ROOT`, `_ARCHIVE_ROOT`,
+`_STBERT_ROOT`, `_HO_ROOT`, `_MILES_ROOT`, `_DEV_DATA_ROOT`) and
 clean sibling/local archive auto-discovery without hardcoding user or cluster paths.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ REPO_ROOT = CODE_ROOT.parent
 
 def _iter_search_roots() -> list[Path]:
     roots: list[Path] = []
-    env_data = os.environ.get("TSAS_DATA_ROOT")
+    env_data = os.environ.get("_DATA_ROOT")
     if env_data:
         roots.append(Path(env_data))
     local_data = REPO_ROOT / "data"
@@ -46,21 +46,21 @@ def _find_subpath(rel_candidates: tuple[str, ...]) -> Optional[Path]:
 
 @lru_cache(maxsize=1)
 def get_precision_archive_root() -> Path:
-    env = os.environ.get("TSAS_ARCHIVE_ROOT") or os.environ.get("TSAS_BACKBONES_ROOT")
+    env = os.environ.get("_ARCHIVE_ROOT") or os.environ.get("_BACKBONES_ROOT")
     if env:
         return Path(env)
-    found = _find_subpath(("tsas_route_precision_2026", "archive/tsas_route_precision_2026"))
+    found = _find_subpath(("_route_precision_2026", "archive/_route_precision_2026"))
     if found is not None:
         return found
-    return REPO_ROOT / "data" / "tsas_route_precision_2026"
+    return REPO_ROOT / "data" / "_route_precision_2026"
 
 
 @lru_cache(maxsize=1)
 def get_backbones_archive_root() -> Path:
-    env = os.environ.get("TSAS_BACKBONES_ARCHIVE_ROOT")
+    env = os.environ.get("_BACKBONES_ARCHIVE_ROOT")
     if env:
         return Path(env)
-    found = _find_subpath(("tsas_route_backbones_2026", "archive/tsas_route_backbones_2026"))
+    found = _find_subpath(("_route_backbones_2026", "archive/_route_backbones_2026"))
     if found is not None:
         return found
     return get_precision_archive_root()
@@ -68,18 +68,18 @@ def get_backbones_archive_root() -> Path:
 
 @lru_cache(maxsize=1)
 def get_dev_archive_root() -> Path:
-    env = os.environ.get("TSAS_DEV_DATA_ROOT")
+    env = os.environ.get("_DEV_DATA_ROOT")
     if env:
         return Path(env)
-    found = _find_subpath(("tsas_gcn_development_2026", "archive/tsas_gcn_development_2026"))
+    found = _find_subpath(("_gcn_development_2026", "archive/_gcn_development_2026"))
     if found is not None:
         return found
-    return REPO_ROOT / "data" / "tsas_gcn_development_2026"
+    return REPO_ROOT / "data" / "_gcn_development_2026"
 
 
 @lru_cache(maxsize=1)
 def get_stbert_dataset_root() -> Path:
-    env = os.environ.get("TSAS_STBERT_ROOT")
+    env = os.environ.get("_STBERT_ROOT")
     if env:
         return Path(env)
     found = _find_subpath(
@@ -96,7 +96,7 @@ def get_stbert_dataset_root() -> Path:
 
 @lru_cache(maxsize=1)
 def get_tulhor_checkin_root() -> Path:
-    env = os.environ.get("TSAS_CHECKIN_ROOT")
+    env = os.environ.get("_CHECKIN_ROOT")
     if env:
         return Path(env)
     found = _find_subpath(
@@ -113,7 +113,7 @@ def get_tulhor_checkin_root() -> Path:
 
 @lru_cache(maxsize=1)
 def get_point2hex_dataset_root() -> Path:
-    env = os.environ.get("TSAS_POINT2HEX_ROOT")
+    env = os.environ.get("_POINT2HEX_ROOT")
     if env:
         return Path(env)
     found = _find_subpath(
@@ -129,7 +129,7 @@ def get_point2hex_dataset_root() -> Path:
 
 @lru_cache(maxsize=1)
 def get_ho_archive_root() -> Path:
-    env = os.environ.get("TSAS_HO_ROOT")
+    env = os.environ.get("_HO_ROOT")
     if env:
         return Path(env)
     found = _find_subpath(("ho_tdrive", "data/ho_tdrive"))
@@ -140,7 +140,7 @@ def get_ho_archive_root() -> Path:
 
 @lru_cache(maxsize=1)
 def get_miles_upstream_root() -> Path:
-    env = os.environ.get("TSAS_MILES_UPSTREAM")
+    env = os.environ.get("_MILES_UPSTREAM")
     if env:
         return Path(env)
     cand = get_precision_archive_root() / "campaign" / "miles" / "private" / "upstream"

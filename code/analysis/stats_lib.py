@@ -8,7 +8,7 @@ Implements three unified, leak-free uncertainty estimators from top-5 prediction
      max-t bands via exact Gateaux influence derivatives (Cameron, Gelbach & Miller 2011).
   3. Paired-seed summary intervals (mean, sample SD, Student-t 95% intervals, sign counts).
 
-Also enforces strict ACM TSAS LaTeX typography:
+Also enforces strict ACM  LaTeX typography:
   - Every negative number and interval bound is wrapped in math mode ($-0.23$, never raw ASCII '-').
   - Automated regex check rejects any raw ASCII minus sign outside math mode.
   - Zero non-portable cluster filesystem paths in any emitted CSV, JSON, or TeX artifact.

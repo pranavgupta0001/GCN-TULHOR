@@ -48,7 +48,7 @@ from graph_builder import csr_to_torch_coo, rewire_edges, sym_normalize_offdiag 
 
 DEFAULT_RESULTS_DIR = Path(
     os.environ.get(
-        "TSAS_GCN_RESULTS_DIR",
+        " _GCN_RESULTS_DIR",
         str(REPO_ROOT / "results" / "fits"),
     )
 )

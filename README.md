@@ -43,7 +43,7 @@ GCN-TULHOR/
 │       ├── model.py                    # Dual-Stream Grounded GCN-TULHOR & offline W_cache / Z_node caching
 │       ├── train_and_eval.py           # Validation-locked training, EMA checkpointing, & evaluation CLI
 │       ├── miles_streaming.py          # Causal 800-user prequential online streaming GCN-TULHOR
-│       └── run_tsas_studies.py         # Cold-start scarcity, 1-ring shift, open-set, scaling, & privacy studies
+│       └── run_studies.py         # Cold-start scarcity, 1-ring shift, open-set, scaling, & privacy studies
 ├── examples/
 │   └── quickstart_demo.py              # 5-second self-contained synthetic H3 demo (zero downloads needed)
 ├── results/                            # Clean aggregate CSVs matching the manuscript tables & figures
@@ -69,13 +69,13 @@ python examples/quickstart_demo.py
 
 ## Training & Reproducing Benchmarks
 
-Point `TSAS_DATA_ROOT` (or place public mobility archives under `./data/`) using the public upstream sources:
+Point `DATA_ROOT` (or place public mobility archives under `./data/`) using the public upstream sources:
 - **Point2Hex Higher-Order Mobility Flow Archives (Zenodo):** <https://doi.org/10.5281/zenodo.8076553> and <https://doi.org/10.5281/zenodo.7879595>
 - **Foursquare Check-in Archive (Yang et al.):** <https://sites.google.com/site/yangdingqi/home/foursquare-dataset>
 - **Gowalla SNAP / GeoLife GPS 1.3 / CRAWDAD Rome Taxi / T-Drive / MiLES:** standard public releases
 
 ```bash
-export TSAS_DATA_ROOT=/path/to/datasets
+export DATA_ROOT=/path/to/datasets
 
 # 1. Spatial-Only Dual-Channel (v + a) & Visits-Only (v) Linking (Chronological Later-Day Split)
 python code/gcn_tulhor/train_and_eval.py --condition nyc108_later --input_mode vr --graph_mode full --seed 42
@@ -94,7 +94,7 @@ python code/gcn_tulhor/miles_streaming.py --dataset foursquare_NYC --arm full --
 python code/gcn_tulhor/miles_streaming.py --dataset foursquare_TKY --arm full --seed 42
 
 # 5. Regime Laws, Open-Set Rejection, 9,489-Entity Fleet Scaling, & Spatial Privacy Audit
-python code/gcn_tulhor/run_tsas_studies.py --study all
+python code/gcn_tulhor/run_studies.py --study all
 ```
 
 ---

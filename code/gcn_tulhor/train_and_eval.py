@@ -49,7 +49,7 @@ CODE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = CODE_DIR.parents[1]
 DEFAULT_RESULTS_DIR = Path(
     os.environ.get(
-        "TSAS_GCN_RESULTS_DIR",
+        "_GCN_RESULTS_DIR",
         str(REPO_ROOT / "results" / "fits"),
     )
 )

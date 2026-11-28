@@ -1,4 +1,4 @@
-"""Comprehensive ACM TSAS Empirical Suite (`run_tsas_studies.py`).
+"""Comprehensive  Empirical Suite (`run_studies.py`).
 
 Executes five high-impact methodological, systems, and human-mobility studies:
   1. `scarcity`     : Enrollment history sweep k in {1, 2, 3, 5, 10, all} days/user (NYC-108, Tokyo-108; 5 seeds)
@@ -1203,8 +1203,8 @@ def aggregate_all_studies() -> None:
                                 "hi95_vs_sparse_pp": hi_sp,
                             }
                         )
-        write_public_csv("tsas_enrollment_scarcity.csv", sc_rows)
-        print(f"[AGGREGATE] Saved {len(sc_rows)} rows -> tsas_enrollment_scarcity.csv", flush=True)
+        write_public_csv(" _enrollment_scarcity.csv", sc_rows)
+        print(f"[AGGREGATE] Saved {len(sc_rows)} rows ->  _enrollment_scarcity.csv", flush=True)
 
     # 2. Spatial Perturbation Summary + Paired Bootstrap CIs
     pt_dir = INTERNAL_DIR / "perturbation"
@@ -1277,8 +1277,8 @@ def aggregate_all_studies() -> None:
                             "hi95_vs_sparse_pp": hi_sp,
                         }
                     )
-        write_public_csv("tsas_spatial_perturbation.csv", pt_rows)
-        print(f"[AGGREGATE] Saved {len(pt_rows)} rows -> tsas_spatial_perturbation.csv", flush=True)
+        write_public_csv(" _spatial_perturbation.csv", pt_rows)
+        print(f"[AGGREGATE] Saved {len(pt_rows)} rows ->  _spatial_perturbation.csv", flush=True)
 
     # 3. Open-Set Summary
     os_dir = INTERNAL_DIR / "openset"
@@ -1308,8 +1308,8 @@ def aggregate_all_studies() -> None:
                     "closed_acc1_pct_mean": round(float(np.mean([x["closed_acc1_pct"] for x in items])), 4),
                 }
             )
-        write_public_csv("tsas_open_set.csv", os_rows)
-        print(f"[AGGREGATE] Saved {len(os_rows)} rows -> tsas_open_set.csv", flush=True)
+        write_public_csv(" _open_set.csv", os_rows)
+        print(f"[AGGREGATE] Saved {len(os_rows)} rows ->  _open_set.csv", flush=True)
 
     # 4. Roster-Scale & Systems Scaling Summary
     sc2_dir = INTERNAL_DIR / "scaling"
@@ -1345,8 +1345,8 @@ def aggregate_all_studies() -> None:
                     "peak_cuda_mb": round(float(np.mean([x["peak_cuda_mb"] for x in items])), 1),
                 }
             )
-        write_public_csv("tsas_roster_scaling.csv", sc2_rows)
-        print(f"[AGGREGATE] Saved {len(sc2_rows)} rows -> tsas_roster_scaling.csv", flush=True)
+        write_public_csv(" _roster_scaling.csv", sc2_rows)
+        print(f"[AGGREGATE] Saved {len(sc2_rows)} rows ->  _roster_scaling.csv", flush=True)
 
     # 5. Privacy Audit Summary
     pv_dir = INTERNAL_DIR / "privacy"
@@ -1372,8 +1372,8 @@ def aggregate_all_studies() -> None:
                     "acc5_pct_mean": round(float(np.mean([x["acc5_pct"] for x in items])), 4),
                 }
             )
-        write_public_csv("tsas_privacy_audit.csv", pv_rows)
-        print(f"[AGGREGATE] Saved {len(pv_rows)} rows -> tsas_privacy_audit.csv", flush=True)
+        write_public_csv(" _privacy_audit.csv", pv_rows)
+        print(f"[AGGREGATE] Saved {len(pv_rows)} rows ->  _privacy_audit.csv", flush=True)
 
 
 def main() -> None:
@@ -1402,7 +1402,7 @@ def main() -> None:
         off = (args.shard_id * len(indices)) // max(1, args.num_shards)
         indices = indices[off:] + indices[:off]
 
-    print(f"[TSAS STUDIES] study={args.study} dev={device} shard={args.shard_id}/{args.num_shards} tasks={len(indices)}/{len(tasks)}", flush=True)
+    print(f"[  STUDIES] study={args.study} dev={device} shard={args.shard_id}/{args.num_shards} tasks={len(indices)}/{len(tasks)}", flush=True)
     for idx in indices:
         item = tasks[idx]
         if _task_out_file(item).exists():
