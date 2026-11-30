@@ -35,7 +35,7 @@ import numpy as np
 CODE_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = CODE_ROOT.parent
 sys.path.insert(0, str(CODE_ROOT))
-from tulbench_paths import (  # noqa: E402
+from dataset_paths import (  # noqa: E402
     get_point2hex_dataset_root,
     get_stbert_dataset_root,
 )

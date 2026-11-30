@@ -41,6 +41,7 @@ import torch
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import average_precision_score, f1_score, roc_auc_score
 from sklearn.svm import LinearSVC
+from threadpoolctl import threadpool_info
 
 CODE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = CODE_DIR.parents[1]
@@ -48,7 +49,7 @@ sys.path.insert(0, str(REPO_ROOT / "code"))
 
 from tulbench_paths import get_precision_archive_root, get_stbert_dataset_root  # noqa: E402
 import h3  # noqa: E402
-from data_loader import DatasetBundle, TrajectoryRecord, load_dataset  # noqa: E402
+from data_loader import DatasetBundle, TrajectoryRecord, _parse_utc_date, load_dataset  # noqa: E402
 from graph_builder import (  # noqa: E402
     N_SPECIAL,
     build_training_graph_and_features,
@@ -67,25 +68,27 @@ from train_and_eval import (  # noqa: E402
     update_ema,
 )
 
-INTERNAL_DIR = DEFAULT_RESULTS_DIR / "internal_studies"
+# Earlier protocols used different coarse hop initializers, profiles, selection, or timings.
+INTERNAL_DIR = DEFAULT_RESULTS_DIR / "internal_studies" / "v4"
+SCALING_RESULTS_DIR = INTERNAL_DIR / "scaling"
 _CLUSTER_PATH_RE = re.compile(r"(?:/" + "work/hdd/|/" + "scratch/|/" + "u/[A-Za-z0-9_.-]+)")
 
 
 def write_public_csv(filename: str, rows: List[dict]) -> None:
     if not rows:
         return
-    for target_dir in (REPO_ROOT / 'results',):
-        target_dir.mkdir(parents=True, exist_ok=True)
-        out_path = target_dir / filename
-        tmp = out_path.with_suffix(f".tmp.{os.getpid()}.csv")
-        with tmp.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
-            writer.writeheader()
-            writer.writerows(rows)
-        txt = tmp.read_text(encoding="utf-8")
-        if _CLUSTER_PATH_RE.search(txt):
-            raise RuntimeError(f"Cluster path detected in {filename}")
-        tmp.replace(out_path)
+    DEFAULT_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = DEFAULT_RESULTS_DIR / filename
+    tmp = out_path.with_suffix(f".tmp.{os.getpid()}.csv")
+    with tmp.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    txt = tmp.read_text(encoding="utf-8")
+    if _CLUSTER_PATH_RE.search(txt):
+        raise RuntimeError(f"Cluster path detected in {filename}")
+    tmp.replace(out_path)
+    print(f"[AGGREGATE] Saved {len(rows)} rows -> {out_path}", flush=True)
 
 
 def paired_day_bootstrap_ci(
@@ -238,36 +241,25 @@ def fit_gcn_bundle(
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
             scheduler.step()
-            if ema_dev == device:
-                update_ema(ema_model, model, decay=0.985)
-
-        if ema_dev != device and ep >= 8:
-            with torch.no_grad():
-                if ep == 8:
-                    for ep_p, mp_p in zip(ema_model.parameters(), model.parameters()):
-                        ep_p.copy_(mp_p.detach().cpu())
-                else:
-                    for ep_p, mp_p in zip(ema_model.parameters(), model.parameters()):
-                        ep_p.mul_(0.78).add_(mp_p.detach().cpu(), alpha=0.22)
+            update_ema(ema_model, model, decay=0.985)
 
         if ep in val_check_eps or ep == epochs:
-            vr = evaluate_split(model, val_split, n_users, device)[0]
-            if ep >= 10:
-                if ema_dev != device:
-                    tmp_sd = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
-                    model.load_state_dict(ema_model.state_dict())
-                    ve = evaluate_split(model, val_split, n_users, device)[0]
+            if ema_dev != device:
+                # Use the accelerator for validation while retaining the CPU EMA.
+                tmp_sd = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+                model.load_state_dict(ema_model.state_dict())
+                try:
+                    val_metrics = evaluate_split(model, val_split, n_users, device, cache_full_profiles=False)[0]
+                finally:
                     model.load_state_dict(tmp_sd)
-                else:
-                    ve = evaluate_split(ema_model, val_split, n_users, device)[0]
+                del tmp_sd
             else:
-                ve = vr
-            cand_m, cand_mod = (ve, ema_model) if (ep >= 10 and (ve["macro_f1"], ve["acc1"]) >= (vr["macro_f1"], vr["acc1"])) else (vr, model)
-            key = (cand_m["macro_f1"], cand_m["acc1"], -ep)
+                val_metrics = evaluate_split(ema_model, val_split, n_users, device, cache_full_profiles=False)[0]
+            key = (val_metrics["macro_f1"], val_metrics["acc1"], -ep)
             if key > best_key:
                 best_key = key
-                best_val = dict(cand_m)
-                best_state = {k: v.detach().cpu().clone() for k, v in cand_mod.state_dict().items()}
+                best_val = dict(val_metrics)
+                best_state = {k: v.detach().cpu().clone() for k, v in ema_model.state_dict().items()}
 
     if device.type == "cuda":
         torch.cuda.synchronize(device)
@@ -551,7 +543,7 @@ def _task_out_file(item: dict) -> Path:
     if st == "openset":
         return INTERNAL_DIR / "openset" / f"{item['condition']}_{item['model']}_s{item['seed']}.json"
     if st == "scaling":
-        return INTERNAL_DIR / "scaling" / f"{item['condition']}_sp{item['split_seed']}_{item['model']}_s{item['seed']}.json"
+        return SCALING_RESULTS_DIR / f"{item['condition']}_sp{item['split_seed']}_{item['model']}_s{item['seed']}.json"
     if st == "privacy":
         return INTERNAL_DIR / "privacy" / f"{item['defense']}_{item['condition']}_{item['param']}_{item['model']}_s{item['seed']}.json"
     raise ValueError(st)
@@ -672,21 +664,34 @@ def exec_perturbation(item: dict, device: torch.device) -> None:
 # ---------------------------------------------------------------------------
 
 def compute_oscr_and_fpr95(known_scores: np.ndarray, known_correct: np.ndarray, unk_scores: np.ndarray) -> Tuple[float, float]:
-    """Compute FPR@95%TPR and Open-Set Classification Rate (OSCR, Dhamija et al. NeurIPS 2018)."""
-    # 1. FPR@95%TPR (positive = enrolled known user, negative = unknown intruder)
-    thresh_95 = float(np.quantile(known_scores, 0.05))
+    """Return empirical FPR@95%TPR and OSCR (Dhamija et al., 2018) in percent.
+
+    >>> known, correct = np.array([1.0]), np.array([True])
+    >>> compute_oscr_and_fpr95(known, correct, np.array([0.0]))  # perfect separation
+    (0.0, 100.0)
+    >>> compute_oscr_and_fpr95(known, correct, np.array([2.0]))  # inverted
+    (100.0, 0.0)
+    >>> compute_oscr_and_fpr95(known, correct, known)  # tied
+    (100.0, 50.0)
+    >>> compute_oscr_and_fpr95(np.array([0, 2]), np.array([False, True]), known)
+    (100.0, 50.0)
+    """
+    n_known = len(known_scores)
+    if n_known == 0 or len(unk_scores) == 0 or known_correct.shape != known_scores.shape:
+        raise ValueError("Open-set metrics require known and unknown scores and one correctness flag per known score")
+
+    # Highest observed threshold that accepts at least 95% of known queries, including ties.
+    threshold_index = n_known // 20
+    thresh_95 = np.partition(known_scores, threshold_index)[threshold_index]
     fpr95 = float((unk_scores >= thresh_95).mean())
 
-    # 2. Exact OSCR curve integral over thresholds tau = sort(unk_scores)
-    n_k = len(known_scores)
-    n_u = len(unk_scores)
-    u_sorted = np.sort(unk_scores)[::-1]
-    # At threshold just above u_sorted[i], false positive rate is i / n_u
-    ccr = np.array([((known_scores > t) & known_correct).sum() / n_k for t in u_sorted], dtype=np.float64)
-    fpr = np.arange(n_u, dtype=np.float64) / n_u
-    fpr_ext = np.append(fpr, 1.0)
-    ccr_ext = np.append(ccr, float(known_correct.mean()))
-    oscr = float(np.trapezoid(ccr_ext, fpr_ext) if hasattr(np, "trapezoid") else np.trapz(ccr_ext, fpr_ext))
+    # The empirical CCR–FPR area counts each correct known score above an unknown
+    # score as one win, and simultaneous jumps (equal scores) as half a win.
+    unknown = np.sort(unk_scores)
+    correct_scores = known_scores[known_correct.astype(bool)]
+    below = np.searchsorted(unknown, correct_scores, side="left")
+    at_or_below = np.searchsorted(unknown, correct_scores, side="right")
+    oscr = float((below + 0.5 * (at_or_below - below)).sum() / (n_known * len(unknown)))
     return 100.0 * fpr95, 100.0 * oscr
 
 
@@ -708,7 +713,7 @@ def exec_openset(item: dict, device: torch.device) -> None:
         return [
             TrajectoryRecord(
                 row_id=r.row_id, user=r.user, label=k_map[r.user], split=r.split,
-                visits=r.visits, route=r.route, source_row=r.source_row,
+                visits=r.visits, route=r.route, date_str=r.date_str, source_row=r.source_row,
             )
             for r in recs
             if r.user in k_map
@@ -729,7 +734,7 @@ def exec_openset(item: dict, device: torch.device) -> None:
     unk_test = [
         TrajectoryRecord(
             row_id=r.row_id, user=r.user, label=0, split="test",
-            visits=r.visits, route=r.route, source_row=r.source_row,
+            visits=r.visits, route=r.route, date_str=r.date_str, source_row=r.source_row,
         )
         for r in full_b.test
         if r.user in unk_users_set
@@ -792,13 +797,76 @@ def exec_openset(item: dict, device: torch.device) -> None:
 # Study 4: Roster-Scale & Systems Latency Scaling (108..1,082 NYC + 9,489 T-Drive)
 # ---------------------------------------------------------------------------
 
+def _timing_host_info() -> dict:
+    cpu_model = None
+    try:
+        with Path("/proc/cpuinfo").open(encoding="utf-8") as f:
+            for line in f:
+                key, _, value = line.partition(":")
+                if key.strip() == "model name":
+                    cpu_model = value.strip()
+                    break
+    except OSError:
+        pass
+
+    threads = {f"{p['internal_api']}={p['num_threads']}" for p in threadpool_info()}
+    threads.add(f"torch_intraop={torch.get_num_threads()}")
+    threads.add(f"torch_interop={torch.get_num_interop_threads()}")
+    if hasattr(os, "sched_getaffinity"):
+        threads.add(f"cpu_affinity_count={len(os.sched_getaffinity(0))}")
+    return {"timing_cpu_model": cpu_model, "timing_cpu_threads": ", ".join(sorted(threads))}
+
+
+def _measure_scaling_latency(records, scorers, device: torch.device) -> dict:
+    """Time parsed trajectories through host logits on identical warmed batches."""
+    batch_size = 64
+    repeats = 2
+    count = min(len(records), 512)
+    if not count:
+        raise ValueError("Scaling latency requires at least one test trajectory")
+    indices = np.linspace(0, len(records) - 1, count, dtype=np.int64)
+    probe = [records[i] for i in indices]
+    timings = {name: 0.0 for name in scorers}
+    order = list(scorers)
+    for score in scorers.values():
+        score(probe[:batch_size])
+    for start in range(0, count, batch_size):
+        rows = probe[start:start + batch_size]
+        for repeat in range(repeats):
+            outputs = {}
+            for name in (order if repeat == 0 else reversed(order)):
+                if device.type == "cuda":
+                    torch.cuda.synchronize(device)
+                t0 = time.perf_counter()
+                outputs[name] = scorers[name](rows)
+                if device.type == "cuda":
+                    torch.cuda.synchronize(device)
+                timings[name] += time.perf_counter() - t0
+            if "unfolded" in outputs:
+                np.testing.assert_allclose(
+                    outputs["cached"], outputs["unfolded"], rtol=1e-4, atol=1e-4, equal_nan=False
+                )
+    cached = 1000 * timings["cached"] / (count * repeats)
+    unfolded = 1000 * timings["unfolded"] / (count * repeats) if "unfolded" in timings else None
+    return {
+        "cached_infer_ms_per_query": cached,
+        "unfolded_infer_ms_per_query": unfolded,
+        "timing_queries": count,
+        "timing_batch_size": batch_size,
+        "timing_repeats": repeats,
+        "timing_query_ids_sha256": hashlib.sha256(json.dumps([r.row_id for r in probe]).encode()).hexdigest(),
+        "timing_device": torch.cuda.get_device_name(device) if device.type == "cuda" else "cpu",
+        **_timing_host_info(),
+    }
+
+
 def exec_scaling(item: dict, device: torch.device) -> None:
     import pickle
 
     out_p = _task_out_file(item)
     if out_p.exists():
         return
-    prep_p = INTERNAL_DIR / "scaling" / f"_prep_{item['condition']}_sp{item['split_seed']}_{item['model']}_s{item['seed']}.pkl"
+    prep_p = SCALING_RESULTS_DIR / f"_prep_{item['condition']}_sp{item['split_seed']}_{item['model']}_s{item['seed']}.pkl"
     pre_pack = None
     if item["model"] != "sparse" and prep_p.is_file():
         with prep_p.open("rb") as pf:
@@ -811,9 +879,10 @@ def exec_scaling(item: dict, device: torch.device) -> None:
 
     if item["model"] == "sparse":
         clf, vecs, meta = fit_sparse_bundle(bundle, device=device)
-        t_i0 = time.monotonic()
+        timing = _measure_scaling_latency(
+            bundle.test, {"cached": lambda rows: score_sparse_bundle(clf, vecs, rows, False)}, torch.device("cpu")
+        )
         sc = score_sparse_bundle(clf, vecs, bundle.test, False)
-        inf_ms = 1000.0 * (time.monotonic() - t_i0) / max(1, len(bundle.test))
         m, _ = compute_metrics(sc, y_true, n_users)
         w_mb = float(clf.coef_.nbytes) / (1024 * 1024)
         res = {
@@ -830,9 +899,9 @@ def exec_scaling(item: dict, device: torch.device) -> None:
             "acc5_pct": 100.0 * m["acc5"],
             "train_seconds": meta["train_seconds"],
             "cache_synthesis_ms": 0.0,
-            "cached_infer_ms_per_query": inf_ms,
-            "unfolded_infer_ms_per_query": inf_ms,
+            **timing,
             "w_cache_mb": w_mb,
+            "relational_profile_cache_mib": 0.0,
             "peak_cuda_mb": 0.0,
         }
     else:
@@ -845,9 +914,7 @@ def exec_scaling(item: dict, device: torch.device) -> None:
         else:
             net, art, meta = fit_gcn_bundle(bundle, item["model"], item["seed"], device)
             test_sp = PreencodedSplit(bundle.test, art, is_train=False)
-        test_sp.prepare_fast_device_cache(net, device)
-
-        # Measure offline W_cache synthesis time & size
+        # Time all cache construction. Table 9 counts the weight and node tables separately from host profiles.
         if device.type == "cuda":
             torch.cuda.synchronize(device)
         t_c0 = time.monotonic()
@@ -857,36 +924,29 @@ def exec_scaling(item: dict, device: torch.device) -> None:
             torch.cuda.synchronize(device)
         synth_ms = 1000.0 * (time.monotonic() - t_c0)
 
-        w_bytes = sum(t.numel() * t.element_size() for t in caches[0] if t is not None)
-        if caches[1] is not None:
-            w_bytes += caches[1].numel() * caches[1].element_size()
+        weights, node_table, fine_table, profile_cache = caches
+        w_bytes = sum(t.nbytes for t in (weights or ()) if t is not None)
+        w_bytes += sum(t.nbytes for t in (node_table, fine_table) if t is not None)
         w_mb = float(w_bytes) / (1024 * 1024)
 
-        # Measure cached inference latency
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-        t_i0 = time.monotonic()
         with torch.inference_mode():
+            def score_queries(rows, eval_caches):
+                query_split = PreencodedSplit(rows, art, is_train=False)
+                batch = query_split.make_batch(range(len(rows)), device=device)
+                return net(batch, drop_prob=0.0, eval_caches=eval_caches).cpu().numpy()
+
+            # Query-dependent relational features are computed online in both modes.
+            timing = _measure_scaling_latency(
+                bundle.test,
+                {"cached": lambda rows: score_queries(rows, caches), "unfolded": lambda rows: score_queries(rows, None)},
+                device,
+            )
+            # Untimed full-test accuracy pass; only the paired probe above measures latency.
+            test_sp.prepare_fast_device_cache(net, device)
             chunks = [
                 net(test_sp.make_batch(range(st, min(test_sp.n, st + 256)), device=device), drop_prob=0.0, eval_caches=caches).cpu().numpy()
                 for st in range(0, test_sp.n, 256)
             ]
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-        cached_ms = 1000.0 * (time.monotonic() - t_i0) / max(1, test_sp.n)
-
-        # Measure unfolded live message-passing latency (on up to 512 queries)
-        n_probe = min(test_sp.n, 512)
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-        t_u0 = time.monotonic()
-        with torch.inference_mode():
-            for st in range(0, n_probe, 64):
-                _ = net(test_sp.make_batch(range(st, min(n_probe, st + 64)), device=device), drop_prob=0.0, eval_caches=None)
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-        unfolded_ms = 1000.0 * (time.monotonic() - t_u0) / max(1, n_probe)
-
         scores = np.concatenate(chunks, axis=0)
         m, _ = compute_metrics(scores, y_true, n_users)
         peak_mb = max(meta["peak_cuda_mb"], (torch.cuda.max_memory_allocated(device) / (1024 * 1024)) if device.type == "cuda" else 0.0)
@@ -904,9 +964,9 @@ def exec_scaling(item: dict, device: torch.device) -> None:
             "acc5_pct": 100.0 * m["acc5"],
             "train_seconds": meta["train_seconds"],
             "cache_synthesis_ms": synth_ms,
-            "cached_infer_ms_per_query": cached_ms,
-            "unfolded_infer_ms_per_query": unfolded_ms,
+            **timing,
             "w_cache_mb": w_mb,
+            "relational_profile_cache_mib": profile_cache.nbytes / (1024 ** 2) if profile_cache is not None else 0.0,
             "peak_cuda_mb": peak_mb,
         }
 
@@ -942,6 +1002,8 @@ def _get_raw_nyc_coordinate_records() -> Tuple[List[str], List[dict]]:
         orig = raw_108[int(v_row["source_row"])]
         ts_list = tuple(ast.literal_eval(orig["time_full"]))[:300]
         h9_list = tuple(orig["h3"].split()[:300])
+        if orig["user"] != v_row["user"] or not ts_list or len(ts_list) != len(h9_list):
+            raise ValueError(f"Unaligned raw NYC user-day at source row {v_row['source_row']}")
         for ts, c9 in zip(ts_list, h9_list):
             expected[(v_row["user"], ts, c9)] += 1
         parsed_108.append((v_row, ts_list, h9_list))
@@ -967,6 +1029,7 @@ def _get_raw_nyc_coordinate_records() -> Tuple[List[str], List[dict]]:
                 "user": v_row["user"],
                 "label": u_map[v_row["user"]],
                 "split": v_row["split"],
+                "date_str": _parse_utc_date(ts_list[0]),
                 "latlons": latlons,
                 "source_row": int(v_row["source_row"]),
             }
@@ -983,8 +1046,6 @@ def _build_privacy_bundle(item: dict) -> DatasetBundle:
     if defense == "k_suppression":
         k_min = int(param)
         base = load_dataset(cond, input_mode="v", allow_test=True)
-        if k_min <= 1:
-            return base
         cell_users: Dict[str, set] = collections.defaultdict(set)
         for r in base.train:
             for c in r.visits:
@@ -996,7 +1057,10 @@ def _build_privacy_bundle(item: dict) -> DatasetBundle:
             out = []
             for r in recs:
                 v_new = [c if c in allowed else "UNK_CELL" for c in r.visits]
-                out.append(TrajectoryRecord(row_id=r.row_id, user=r.user, label=r.label, split=r.split, visits=v_new, route=None, source_row=r.source_row))
+                out.append(TrajectoryRecord(
+                    row_id=r.row_id, user=r.user, label=r.label, split=r.split,
+                    visits=v_new, date_str=r.date_str, source_row=r.source_row,
+                ))
             return out
 
         return DatasetBundle(
@@ -1009,12 +1073,21 @@ def _build_privacy_bundle(item: dict) -> DatasetBundle:
         target_res = int(param.removeprefix("res"))
         src_cond = f"{cond}_common_r9"
         base = load_dataset(src_cond, input_mode="v", allow_test=True)
+        primary_dates = {}
+        if any(not r.date_str for split in (base.train, base.val, base.test) for r in split):
+            # Common-resolution views retain the primary cohort's user and row IDs.
+            dates_path = get_precision_archive_root() / "campaign/generalization/private/dates" / f"{cond}_later.tsv"
+            with dates_path.open(newline="", encoding="utf-8") as f:
+                primary_dates = {(r["user"], r["row_id"]): r["date"] for r in csv.DictReader(f, delimiter="\t")}
 
         def _coarsen(recs: Sequence[TrajectoryRecord]) -> List[TrajectoryRecord]:
             out = []
             for r in recs:
                 v_c = [h3.cell_to_parent(c, target_res) if h3.is_valid_cell(c) else c for c in r.visits]
-                out.append(TrajectoryRecord(row_id=r.row_id, user=r.user, label=r.label, split=r.split, visits=v_c, route=None, source_row=r.source_row))
+                out.append(TrajectoryRecord(
+                    row_id=r.row_id, user=r.user, label=r.label, split=r.split,
+                    visits=v_c, date_str=r.date_str or primary_dates[(r.user, r.row_id)], source_row=r.source_row,
+                ))
             return out
 
         return DatasetBundle(
@@ -1050,7 +1123,7 @@ def _build_privacy_bundle(item: dict) -> DatasetBundle:
             splits[role].append(
                 TrajectoryRecord(
                     row_id=rec["row_id"], user=rec["user"], label=rec["label"],
-                    split=role, visits=v_cells, route=None, source_row=rec["source_row"],
+                    split=role, visits=v_cells, date_str=rec["date_str"], source_row=rec["source_row"],
                 )
             )
         return DatasetBundle(
@@ -1067,7 +1140,10 @@ def _build_privacy_bundle(item: dict) -> DatasetBundle:
         def _window_split(recs: Sequence[TrajectoryRecord], split_test_only: bool) -> List[TrajectoryRecord]:
             if win_hours >= 24 or not split_test_only:
                 return [
-                    TrajectoryRecord(row_id=r.row_id, user=r.user, label=r.label, split=r.split, visits=r.visits, route=None, source_row=r.source_row)
+                    TrajectoryRecord(
+                        row_id=r.row_id, user=r.user, label=r.label, split=r.split,
+                        visits=r.visits, date_str=r.date_str, source_row=r.source_row,
+                    )
                     for r in recs
                 ]
             out = []
@@ -1080,7 +1156,7 @@ def _build_privacy_bundle(item: dict) -> DatasetBundle:
                         out.append(
                             TrajectoryRecord(
                                 row_id=f"{r.row_id}_w{b_id}", user=r.user, label=r.label,
-                                split=r.split, visits=sub_v, route=None, source_row=r.source_row,
+                                split=r.split, visits=sub_v, date_str=r.date_str, source_row=r.source_row,
                             )
                         )
             return out
@@ -1203,8 +1279,7 @@ def aggregate_all_studies() -> None:
                                 "hi95_vs_sparse_pp": hi_sp,
                             }
                         )
-        write_public_csv(" _enrollment_scarcity.csv", sc_rows)
-        print(f"[AGGREGATE] Saved {len(sc_rows)} rows ->  _enrollment_scarcity.csv", flush=True)
+        write_public_csv("enrollment_scarcity.csv", sc_rows)
 
     # 2. Spatial Perturbation Summary + Paired Bootstrap CIs
     pt_dir = INTERNAL_DIR / "perturbation"
@@ -1277,8 +1352,7 @@ def aggregate_all_studies() -> None:
                             "hi95_vs_sparse_pp": hi_sp,
                         }
                     )
-        write_public_csv(" _spatial_perturbation.csv", pt_rows)
-        print(f"[AGGREGATE] Saved {len(pt_rows)} rows ->  _spatial_perturbation.csv", flush=True)
+        write_public_csv("spatial_perturbation.csv", pt_rows)
 
     # 3. Open-Set Summary
     os_dir = INTERNAL_DIR / "openset"
@@ -1308,11 +1382,10 @@ def aggregate_all_studies() -> None:
                     "closed_acc1_pct_mean": round(float(np.mean([x["closed_acc1_pct"] for x in items])), 4),
                 }
             )
-        write_public_csv(" _open_set.csv", os_rows)
-        print(f"[AGGREGATE] Saved {len(os_rows)} rows ->  _open_set.csv", flush=True)
+        write_public_csv("open_set_rejection.csv", os_rows)
 
     # 4. Roster-Scale & Systems Scaling Summary
-    sc2_dir = INTERNAL_DIR / "scaling"
+    sc2_dir = SCALING_RESULTS_DIR
     if sc2_dir.is_dir():
         grouped_sc = collections.defaultdict(list)
         for fp in sorted(sc2_dir.glob("*.json")):
@@ -1320,8 +1393,20 @@ def aggregate_all_studies() -> None:
             grouped_sc[(rec["condition"], rec["model"])].append(rec)
         sc2_rows = []
         for (cond, mod), items in sorted(grouped_sc.items()):
+            required = ("timing_device", "timing_queries", "timing_batch_size", "timing_repeats")
+            timing_setup = {}
+            for key in (*required, "timing_cpu_model", "timing_cpu_threads"):
+                values = {x.get(key) for x in items}
+                if len(values) != 1 or (key in required and None in values):
+                    raise ValueError(
+                        f"Cannot pool scaling timings for {cond}/{mod}: {key} has values "
+                        f"{sorted(values, key=str)}. Aggregate runs with the same hardware, thread "
+                        "settings and timing protocol in a separate GCN_RESULTS_DIR."
+                    )
+                timing_setup[key] = values.pop()
             c_ms = float(np.mean([x["cached_infer_ms_per_query"] for x in items]))
-            u_ms = float(np.mean([x["unfolded_infer_ms_per_query"] for x in items]))
+            # Sparse inference has one implementation; previous receipts repeated its time in both fields.
+            u_ms = float(np.mean([x["unfolded_infer_ms_per_query"] for x in items])) if mod != "sparse" else None
             sc2_rows.append(
                 {
                     "cohort": cond,
@@ -1339,14 +1424,16 @@ def aggregate_all_studies() -> None:
                     "train_seconds_mean": round(float(np.mean([x["train_seconds"] for x in items])), 2),
                     "cache_synthesis_ms_mean": round(float(np.mean([x["cache_synthesis_ms"] for x in items])), 2),
                     "cached_infer_ms_per_query": round(c_ms, 4),
-                    "unfolded_infer_ms_per_query": round(u_ms, 4),
-                    "cache_speedup_x": round(u_ms / max(1e-6, c_ms), 2),
+                    "unfolded_infer_ms_per_query": round(u_ms, 4) if u_ms is not None else None,
+                    "cache_speedup_x": round(u_ms / c_ms, 2) if u_ms is not None else None,
                     "w_cache_mb": round(float(np.mean([x["w_cache_mb"] for x in items])), 2),
+                    "relational_profile_cache_mib": round(float(np.mean([x["relational_profile_cache_mib"] for x in items])), 2),
                     "peak_cuda_mb": round(float(np.mean([x["peak_cuda_mb"] for x in items])), 1),
+                    "timing_protocol": "matched_batches",
+                    **timing_setup,
                 }
             )
-        write_public_csv(" _roster_scaling.csv", sc2_rows)
-        print(f"[AGGREGATE] Saved {len(sc2_rows)} rows ->  _roster_scaling.csv", flush=True)
+        write_public_csv("roster_scaling.csv", sc2_rows)
 
     # 5. Privacy Audit Summary
     pv_dir = INTERNAL_DIR / "privacy"
@@ -1372,8 +1459,7 @@ def aggregate_all_studies() -> None:
                     "acc5_pct_mean": round(float(np.mean([x["acc5_pct"] for x in items])), 4),
                 }
             )
-        write_public_csv(" _privacy_audit.csv", pv_rows)
-        print(f"[AGGREGATE] Saved {len(pv_rows)} rows ->  _privacy_audit.csv", flush=True)
+        write_public_csv("spatial_privacy_audit.csv", pv_rows)
 
 
 def main() -> None:

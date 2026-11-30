@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "code"))
 sys.path.insert(0, str(REPO_ROOT / "code" / "gcn_tulhor"))
 
-import tulbench_paths  # noqa: F401,E402
+import dataset_paths  # noqa: F401,E402
 import h3  # noqa: E402
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
