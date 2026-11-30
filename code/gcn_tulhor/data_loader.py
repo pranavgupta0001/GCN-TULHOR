@@ -10,7 +10,6 @@ import collections
 import csv
 import hashlib
 import json
-import math
 import os
 import random
 import sys
@@ -158,10 +157,8 @@ def transform_channels(
     if input_mode == "endpoints":
         if route is None:
             raise ValueError(f"endpoints control requires paired route for {row_id}")
-        n_rt = len(route)
-        n_first = math.ceil(n_rt / 2)
-        ep = [route[0]] * n_first + [route[-1]] * (n_rt - n_first)
-        return visits, ep
+        anchors = [visits[0], visits[-1]] if len(visits) > 1 else visits
+        return anchors, route
     raise ValueError(f"Unknown input_mode: {input_mode}")
 
 
@@ -505,7 +502,15 @@ def _load_precision_nyc(
 ) -> DatasetBundle:
     """Load NYC res-8 + res-9 visit precision cohorts matching campaign/precision/protocol.json."""
     proto_path = backbones_root / "campaign/precision/protocol.json"
-    proto = json.loads(proto_path.read_text())
+    if proto_path.is_file():
+        proto = json.loads(proto_path.read_text())
+        proto_sha = sha256_file(proto_path)
+    else:
+        import gzip
+        mf_path = REPO_ROOT / "splits" / "benchmark_splits.json.gz"
+        with gzip.open(mf_path, "rt", encoding="utf-8") as gz_f:
+            proto = json.load(gz_f)["precision_protocol"]
+        proto_sha = sha256_file(mf_path)
     nyc_dir = stbert_root / "ST-BERT NYC/hex8"
 
     excluded = set()
@@ -598,7 +603,7 @@ def _load_precision_nyc(
         provenance={
             "condition": cohort,
             "arm": arm,
-            "protocol_sha256": sha256_file(proto_path),
+            "protocol_sha256": proto_sha,
             "source_sha256": spec["source_sha256"],
         },
     )

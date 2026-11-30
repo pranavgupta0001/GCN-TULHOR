@@ -1,8 +1,7 @@
 """Standalone, environment-configurable dataset path resolver for TULBench & GCN-TULHOR.
 
-Supports explicit environment overrides (`_DATA_ROOT`, `_ARCHIVE_ROOT`,
-`_STBERT_ROOT`, `_HO_ROOT`, `_MILES_ROOT`, `_DEV_DATA_ROOT`) and
-clean sibling/local archive auto-discovery without hardcoding user or cluster paths.
+DATA_ROOT defaults to the repository's data directory. Source-specific overrides
+such as ARCHIVE_ROOT, STBERT_ROOT and MILES_UPSTREAM take precedence.
 """
 from __future__ import annotations
 
@@ -15,13 +14,27 @@ CODE_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = CODE_ROOT.parent
 
 
+def _env_path(name: str) -> Optional[Path]:
+    # Accept the underscored names used by earlier checkouts.
+    value = os.environ.get(name) or os.environ.get(f"_{name}")
+    return Path(value).expanduser() if value else None
+
+
+def _data_root() -> Path:
+    return _env_path("DATA_ROOT") or REPO_ROOT / "data"
+
+
+def get_gcn_results_dir() -> Path:
+    # The original streaming runner also accepted a leading space in the name.
+    return _env_path("GCN_RESULTS_DIR") or Path(
+        os.environ.get(" _GCN_RESULTS_DIR") or REPO_ROOT / "results" / "gcn_tulhor"
+    )
+
+
 def _iter_search_roots() -> list[Path]:
-    roots: list[Path] = []
-    env_data = os.environ.get("_DATA_ROOT")
-    if env_data:
-        roots.append(Path(env_data))
+    roots = [_data_root()]
     local_data = REPO_ROOT / "data"
-    if local_data.is_dir():
+    if local_data != roots[0] and local_data.is_dir():
         roots.append(local_data)
     parent = REPO_ROOT.parent
     if parent.is_dir():
@@ -46,20 +59,23 @@ def _find_subpath(rel_candidates: tuple[str, ...]) -> Optional[Path]:
 
 @lru_cache(maxsize=1)
 def get_precision_archive_root() -> Path:
-    env = os.environ.get("_ARCHIVE_ROOT") or os.environ.get("_BACKBONES_ROOT")
+    env = _env_path("ARCHIVE_ROOT") or _env_path("BACKBONES_ROOT")
     if env:
-        return Path(env)
+        return env
+    data_root = _data_root()
+    if (data_root / "campaign").is_dir():
+        return data_root
     found = _find_subpath(("_route_precision_2026", "archive/_route_precision_2026"))
     if found is not None:
         return found
-    return REPO_ROOT / "data" / "_route_precision_2026"
+    return data_root / "_route_precision_2026"
 
 
 @lru_cache(maxsize=1)
 def get_backbones_archive_root() -> Path:
-    env = os.environ.get("_BACKBONES_ARCHIVE_ROOT")
+    env = _env_path("BACKBONES_ARCHIVE_ROOT")
     if env:
-        return Path(env)
+        return env
     found = _find_subpath(("_route_backbones_2026", "archive/_route_backbones_2026"))
     if found is not None:
         return found
@@ -68,20 +84,20 @@ def get_backbones_archive_root() -> Path:
 
 @lru_cache(maxsize=1)
 def get_dev_archive_root() -> Path:
-    env = os.environ.get("_DEV_DATA_ROOT")
+    env = _env_path("DEV_DATA_ROOT")
     if env:
-        return Path(env)
+        return env
     found = _find_subpath(("_gcn_development_2026", "archive/_gcn_development_2026"))
     if found is not None:
         return found
-    return REPO_ROOT / "data" / "_gcn_development_2026"
+    return _data_root() / "_gcn_development_2026"
 
 
 @lru_cache(maxsize=1)
 def get_stbert_dataset_root() -> Path:
-    env = os.environ.get("_STBERT_ROOT")
+    env = _env_path("STBERT_ROOT")
     if env:
-        return Path(env)
+        return env
     found = _find_subpath(
         (
             "ST-BERT/dataset",
@@ -91,14 +107,14 @@ def get_stbert_dataset_root() -> Path:
     )
     if found is not None:
         return found
-    return REPO_ROOT / "data" / "ST-BERT" / "dataset"
+    return _data_root() / "ST-BERT" / "dataset"
 
 
 @lru_cache(maxsize=1)
 def get_tulhor_checkin_root() -> Path:
-    env = os.environ.get("_CHECKIN_ROOT")
+    env = _env_path("CHECKIN_ROOT")
     if env:
-        return Path(env)
+        return env
     found = _find_subpath(
         (
             "TULHOR/dataset",
@@ -113,9 +129,9 @@ def get_tulhor_checkin_root() -> Path:
 
 @lru_cache(maxsize=1)
 def get_point2hex_dataset_root() -> Path:
-    env = os.environ.get("_POINT2HEX_ROOT")
+    env = _env_path("POINT2HEX_ROOT")
     if env:
-        return Path(env)
+        return env
     found = _find_subpath(
         (
             "point2hex-master/dataset/7879595",
@@ -124,29 +140,29 @@ def get_point2hex_dataset_root() -> Path:
     )
     if found is not None:
         return found
-    return REPO_ROOT / "data" / "point2hex"
+    return _data_root() / "point2hex"
 
 
 @lru_cache(maxsize=1)
 def get_ho_archive_root() -> Path:
-    env = os.environ.get("_HO_ROOT")
+    env = _env_path("HO_ROOT")
     if env:
-        return Path(env)
+        return env
     found = _find_subpath(("ho_tdrive", "data/ho_tdrive"))
     if found is not None:
         return found.parent
-    return REPO_ROOT / "data"
+    return _data_root()
 
 
 @lru_cache(maxsize=1)
 def get_miles_upstream_root() -> Path:
-    env = os.environ.get("_MILES_UPSTREAM")
+    env = _env_path("MILES_UPSTREAM")
     if env:
-        return Path(env)
+        return env
     cand = get_precision_archive_root() / "campaign" / "miles" / "private" / "upstream"
     if cand.exists():
         return cand
-    return REPO_ROOT / "data" / "miles_upstream"
+    return _data_root() / "miles_upstream"
 
 
 def ensure_optional_deps() -> None:

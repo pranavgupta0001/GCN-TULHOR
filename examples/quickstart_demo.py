@@ -12,7 +12,6 @@ from __future__ import annotations
 import os
 import random
 import sys
-import time
 from pathlib import Path
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -136,14 +135,10 @@ def main() -> None:
     model.eval()
     b_test = test_sp.make_batch(np.arange(len(test_recs), dtype=np.int64), device)
     with torch.inference_mode():
-        t0 = time.perf_counter()
         logits_unfolded = model(b_test, drop_prob=0.0, return_parts=False, eval_caches=None)
-        unfolded_ms = 1000.0 * (time.perf_counter() - t0) / len(test_recs)
 
         caches = model.precompute_eval_caches()
-        t1 = time.perf_counter()
         logits_cached = model(b_test, drop_prob=0.0, return_parts=False, eval_caches=caches)
-        cached_ms = 1000.0 * (time.perf_counter() - t1) / len(test_recs)
 
     max_diff = float((logits_unfolded - logits_cached).abs().max().item())
     assert max_diff < 1e-4, f"Cache mismatch: {max_diff}"
@@ -156,7 +151,6 @@ def main() -> None:
 
     print(
         f"[Phase III-IV] Test Macro-F1={100*metrics['macro_f1']:.2f}%, Acc@1={100*metrics['acc1']:.2f}% | "
-        f"Unfolded={unfolded_ms:.3f} ms/q -> Cached={cached_ms:.3f} ms/q | "
         f"max |unfolded - cached| = {max_diff:.2e} | mean tau_open = {float(tau_open.mean()):.2f}"
     )
 
