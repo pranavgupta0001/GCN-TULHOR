@@ -69,7 +69,7 @@ python examples/quickstart_demo.py
 
 ## Training & Reproducing Benchmarks
 Set `DATA_ROOT` to your dataset directory. It defaults to `./data/` in the checkout.
-- **Point2Hex Higher-Order Mobility Flow Archives (Zenodo):** <https://doi.org/10.5281/zenodo.8076553> and <https://doi.org/10.5281/zenodo.7879595>
+- **Point2Hex Higher-Order Mobility Flow Archives (Zenodo):** <https://doi.org/10.5281/zenodo.8076553>
 - **Foursquare Check-in Archive (Yang et al.):** <https://sites.google.com/site/yangdingqi/home/foursquare-dataset>
 - **Gowalla SNAP / GeoLife GPS 1.3 / CRAWDAD Rome Taxi / T-Drive / MiLES:** standard public releases
 
