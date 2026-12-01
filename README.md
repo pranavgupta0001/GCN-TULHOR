@@ -104,7 +104,7 @@ python code/gcn_tulhor/run_studies.py --study all
 If you find **GCN-TULHOR** useful in your research, please cite:
 
 ```bibtex
-@article{tran2026gcntulhor,
+@article{gupta2026gcntulhor,
   author  = {Gupta, Pranav, Tran, Khoa, Haghparast, Arian and Papagelis, Manos},
   title   = {{GCN-TULHOR}: Multi-Relational Graph Convolution and Higher-Order Mobility Representations for Trajectory--User Linking},
   year    = {2026}
